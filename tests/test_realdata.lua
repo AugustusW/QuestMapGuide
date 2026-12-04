@@ -30,8 +30,8 @@ for _, locale in ipairs({ "zhTW", "enUS" }) do
   local D = ns.Data
   H.eq(#D.questIds(), QMG_Meta.quests, locale .. " Meta.quests 與實際任務數一致")
   H.eq(#D.entityKeys(), QMG_Meta.entities, locale .. " Meta.entities 與實際數一致")
-  -- 2026-11-27 V298 匯出（prod，含關聯副本、使用者確認的候選清單）；重新匯出後有意更新
-  H.eq(QMG_Meta.quests, 6885, locale .. " 任務數（綁 2026-11-27 V298 匯出）")
+  -- 2026-12-04 0.4.1 匯出（prod，官方下架 36 筆、遊戲紀錄新增 4 筆）；重新匯出後有意更新
+  H.eq(QMG_Meta.quests, 6853, locale .. " 任務數（綁 2026-12-04 0.4.1 匯出）")
   -- V298 副本：52 個副本；1014 除掉阿魯高 在影牙城堡
   H.eq(#D.dungeons(), 52, locale .. " 副本數")
   H.eq(D.dungeon(33).n, "影牙城堡", locale .. " 副本 33 名稱")

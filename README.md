@@ -92,13 +92,13 @@ The `/qmg probe` result, the learned NPC names and the in-game records are writt
 
 | 欄位 Field | 值 Value |
 |---|---|
-| sourceVersion | 13e933726f386399d9820138fbd1123e7cda86c8 |
-| questieCommit | 4377c981ac368d1593ec92788218e0a689a6a02b |
-| officialExportDate | 2026-11-26T04:15:57.30567+00:00 |
+| sourceVersion | 04bc47631b680b99cdfeee88488dafb5e871c207 |
+| questieCommit | 925c72f35b4fed553621fd4b5d039c18fff1508f |
+| officialExportDate | 2026-12-04T01:04:15.588609+00:00 |
 | wagoBuild | 1.60.1.71139 |
-| exportedAt | 2026-11-26T04:16:01.446859+00:00 |
-| quests | 6885 |
-| entities | 2743 |
+| exportedAt | 2026-12-04T01:04:16.752213+00:00 |
+| quests | 6853 |
+| entities | 2756 |
 
 以上取自 `Data/Forever/Quests.lua` 的 `QMG_Meta`。資料來源與授權聲明見 NOTICE。
 Values come from `QMG_Meta` in `Data/Forever/Quests.lua`. Data sources and licence notes are in NOTICE.

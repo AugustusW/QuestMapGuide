@@ -2,6 +2,22 @@
 
 每個版本一段，標題是 `## <版本>`；段內小標用 `###`。從 0.3.0 起英文在上、中文在下，中間用 `---` 分隔。發版時 GitHub Release 與 CurseForge 的更新說明取自對應的段落。
 
+## 0.4.1
+
+### Data update
+
+- Quest data re-exported on 2026-12-04 with the latest official data, Questie and the author's in-game records (83 new Chinese NPC names, 82 new in-game records).
+- Removed 36 quests that the official quest list no longer includes: six quests (The Eyes of the Spire, The Weight of the World, The Path of Frost, A Kingly Tribute, Blood Pact, and Heart of Flesh, Heart of Stone), six variants each.
+- Added four quests learned from in-game records (「密封的箱子」, no English name yet).
+
+---
+
+### 資料更新
+
+- 任務資料於 2026-12-04 重新匯出，併入最新的官方資料、Questie 與作者的遊戲紀錄（新增 83 個 NPC 中文名稱、82 筆遊戲紀錄）
+- 拿掉官方任務清單已不再列出的 36 個任務：黑石塔之眼、世界之重、冰霜之徑、國王的獻禮、血之契印、血之心，石之心，各 6 個版本
+- 新增 4 個從遊戲紀錄得知的「密封的箱子」任務
+
 ## 0.4.0
 
 ### Dungeons
