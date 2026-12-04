@@ -35,6 +35,10 @@ for _, locale in ipairs({ "zhTW", "enUS" }) do
   -- V298 副本：52 個副本；1014 除掉阿魯高 在影牙城堡
   H.eq(#D.dungeons(), 52, locale .. " 副本數")
   H.eq(D.dungeon(33).n, "影牙城堡", locale .. " 副本 33 名稱")
+  -- 0.4.2 陣營修正（AgentSpace 種族推導陣營）：官方沒標陣營的單陣營任務要有 f，「排除另一陣營」才擋得到
+  H.eq(D.quest(7).f, "A", locale .. " 任務 7 聯盟（由種族推導）")
+  H.eq(D.quest(788).f, "H", locale .. " 任務 788 部落（由種族推導）")
+  H.eq(D.quest(834).f, "H", locale .. " 任務 834 部落（校正）")
   local hit = false
   for _, id in ipairs(D.byDungeon(33)) do if id == 1014 then hit = true end end
   H.check(hit, locale .. " 影牙城堡含 1014")

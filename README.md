@@ -94,9 +94,9 @@ The `/qmg probe` result, the learned NPC names and the in-game records are writt
 |---|---|
 | sourceVersion | 04bc47631b680b99cdfeee88488dafb5e871c207 |
 | questieCommit | 925c72f35b4fed553621fd4b5d039c18fff1508f |
-| officialExportDate | 2026-12-04T01:04:15.588609+00:00 |
+| officialExportDate | 2026-12-04T11:54:29.014152+00:00 |
 | wagoBuild | 1.60.1.71139 |
-| exportedAt | 2026-12-04T01:04:16.752213+00:00 |
+| exportedAt | 2026-12-04T11:54:30.392585+00:00 |
 | quests | 6853 |
 | entities | 2756 |
 

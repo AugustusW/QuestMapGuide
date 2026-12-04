@@ -2,6 +2,20 @@
 
 每個版本一段，標題是 `## <版本>`；段內小標用 `###`。從 0.3.0 起英文在上、中文在下，中間用 `---` 分隔。發版時 GitHub Release 與 CurseForge 的更新說明取自對應的段落。
 
+## 0.4.2
+
+### Fixes
+
+- "Exclude the other faction" now hides quests that only one faction can take, even when the official data does not list a faction for them. About 3,000 quests gained a faction, worked out from the race requirements in Questie and classic-db.
+- A quest open to every race of one faction is now stored as that faction only, so the Skyborne races are no longer filtered out by older race lists that predate them.
+
+---
+
+### 修正
+
+- 勾選「排除另一陣營」後，只有單一陣營能接的任務現在會被隱藏，包括官方資料沒有標陣營的任務。約 3,000 個任務補上了陣營，由 Questie 與 classic-db 的種族限制推導
+- 開放給某陣營所有種族的任務改成只記陣營，天裔精靈不會再被缺少新種族的舊種族清單擋掉
+
 ## 0.4.1
 
 ### Data update
