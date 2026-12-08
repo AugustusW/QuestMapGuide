@@ -92,7 +92,7 @@ def test_entity_keys_split_npc_and_object(tmp_path):
 
 def test_meta(tmp_path):
     out = build_to(tmp_path, load_fixture())
-    assert run_lua(out, "QMG_Meta.schema") == "5"
+    assert run_lua(out, "QMG_Meta.schema") == "6"
     assert run_lua(out, "QMG_Meta.quests") == "5"
     assert run_lua(out, "QMG_Meta.entities") == "2"
     assert run_lua(out, "QMG_Meta.env") == "prod"
@@ -596,3 +596,50 @@ def test_quest_dungeon_not_in_table_fails():
     with pytest.raises(build_data.BuildError) as e:
         build_data.build_quests_lua(d)
     assert "99999" in str(e.value)
+
+
+# ---- schema 6：道具名稱組 i（itemId → 名稱字串，同 d 的形式）----
+def test_items_group_roundtrip(tmp_path):
+    out = build_to(tmp_path, load_fixture())
+    assert run_lua(out, "D.itemName(6975)") == "旋風之斧"
+    assert run_lua(out, "D.itemName(12345)") == "測試之劍"
+    assert run_lua(out, "D.itemName(1)") == "nil"
+
+
+def test_schema5_rejected():
+    d = load_fixture()
+    d["schemaVersion"] = 5
+    with pytest.raises(build_data.BuildError) as e:
+        build_data.build_quests_lua(d)
+    assert "schemaVersion" in str(e.value)
+
+
+def test_items_missing_rejected():
+    d = load_fixture()
+    del d["items"]
+    with pytest.raises(build_data.BuildError) as e:
+        build_data.build_quests_lua(d)
+    assert "items" in str(e.value)
+
+
+@pytest.mark.parametrize("bad", [
+    {"names": {"zh_TW": "無編號"}},
+    {"id": "6975", "names": {"zh_TW": "字串編號"}},
+    {"id": 6975, "names": {"zh_TW": 123}},
+    {"id": 6975, "names": {}},
+    {"id": 6975},
+])
+def test_item_bad_shape_rejected(bad):
+    d = load_fixture()
+    d["items"] = [bad]
+    with pytest.raises(build_data.BuildError) as e:
+        build_data.build_quests_lua(d)
+    assert "items" in str(e.value)
+
+
+def test_item_simplified_rejected():
+    d = load_fixture()
+    d["items"] = [{"id": 6975, "names": {"zh_TW": "旋风之斧"}}]
+    with pytest.raises(build_data.BuildError) as e:
+        build_data.build_quests_lua(d)
+    assert "风" in str(e.value)

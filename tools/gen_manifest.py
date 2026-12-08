@@ -12,7 +12,21 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PROVISIONAL_EXTRA = {
     "FontString": ["SetText", "GetText", "SetPoint", "GetStringWidth", "SetFontObject", "SetJustifyH",
                    "SetTextColor", "SetWidth", "SetWordWrap", "ClearAllPoints", "Show", "Hide", "SetShown",
-                   "GetStringHeight"],
+                   "GetStringHeight",
+                   # 2026-11-07 BigFontTuner Fonts.lua 在同一遊戲客戶端實測：FontString:SetFont／GetFont 存在
+                   "SetFont", "GetFont"],
+    # Font 物件（CreateFont 回傳、GameFontNormal 等）。出處：BigFontTuner Fonts.lua 遊戲內實測（2026-11-07）；
+    # 注意 FontInstance:SetFont 沒有回傳值，字型檔不存在時丟 "Invalid font asset (<path>): file not found"，要 pcall
+    "Font": ["SetFont", "GetFont", "SetFontObject", "CopyFontObject", "SetTextColor", "SetShadowOffset"],
+    # Slider。出處：BigFontTuner Settings.lua 遊戲內實測（2026-11-15）；沒有 SetObeyStepDrag（刻意不列）
+    "Slider": ["SetMinMaxValues", "SetValueStep", "SetValue", "GetValue", "SetScript", "SetPoint", "SetWidth",
+               "Show", "Hide", "Enable", "Disable",
+               # 設定頁（Task 7）。出處：BigFontTuner Settings.lua:16-36 同一客戶端實測的滑桿建法
+               # （CreateFrame Slider + BackdropTemplate；SetOrientation／SetSize／SetBackdrop／SetThumbTexture／GetThumbTexture）
+               "SetOrientation", "SetSize", "SetBackdrop", "SetThumbTexture", "GetThumbTexture"],
+    # DropdownButton（WowStyle1DropdownTemplate）。出處：BigFontTuner Settings.lua:72-98 同一客戶端實測，
+    # 只列該段實際呼叫的 SetupMenu／GenerateMenu／SetWidth／SetPoint；Enable／Disable 等沒有證據，不列（程式用前先判斷）
+    "DropdownButton": ["SetupMenu", "GenerateMenu", "SetWidth", "SetPoint"],
     "Texture": ["SetTexture", "SetPoint", "SetSize", "SetAllPoints", "SetColorTexture", "Show", "Hide",
                 "SetTexCoord", "SetShown", "ClearAllPoints", "SetVertexColor", "SetAlpha", "SetDesaturated",
                 "SetRotation"],
@@ -29,7 +43,13 @@ ALWAYS_COMMON = ["UIParent", "UISpecialFrames", "SlashCmdList", "hash_SlashCmdLi
                  "WOW_PROJECT_ID"]
 # 探測清單之外、使用者 /run 實測確認存在的「完整路徑」API（記憶 2524/2525：GetAllCompletedQuestIDs 回 234 筆）
 VERIFIED_APIS = ["C_QuestLog.GetAllCompletedQuestIDs"]
-ALWAYS_FOREVER: list[str] = []  # 本插件只有永恆；探測清單之外確認存在的永恆專屬全域放這裡
+# 本插件只有永恆；探測清單之外確認存在的永恆專屬全域放這裡。
+# 出處：BigFontTuner Fonts.lua／Settings.lua 在同一遊戲客戶端實測（2026-11-07／2026-11-15）：
+# CreateFont 可用；Settings.RegisterCanvasLayoutCategory + RegisterAddOnCategory 可用
+# （Settings.OpenToCategory 不會跳轉，不要依賴）；SettingsPanel 存在
+ALWAYS_FOREVER: list[str] = ["CreateFont", "Settings", "SettingsPanel"]
+# 探測清單之外、同一客戶端實測可用的 template。出處：BigFontTuner Settings.lua:16（Slider 用 BackdropTemplate）
+EXTRA_TEMPLATES = ["BackdropTemplate"]
 
 
 def lua_set(items):
@@ -52,7 +72,7 @@ def build_manifest(sv: dict, flavor: str) -> tuple[str, set]:
         out.append(f"    {kind} = {lua_set(methods)},")
     for kind, methods in PROVISIONAL_EXTRA.items():
         out.append(f"    {kind} = {lua_set(methods)},")
-    out += ["  },", f"  templates = {lua_set([t for t, ok in m['templates'].items() if ok])},", "}"]
+    out += ["  },", f"  templates = {lua_set([t for t, ok in m['templates'].items() if ok] + EXTRA_TEMPLATES)},", "}"]
     return "\n".join(out) + "\n", globals_
 
 

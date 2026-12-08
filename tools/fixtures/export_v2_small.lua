@@ -4,7 +4,7 @@
 --   sk = {skillId, value}；ri = {{itemId, count, isChoice}, ...}
 --   sk[2] 與 ri[*][2] 可能是 nil（未知，不是 0 或 1）：只能用 [1]/[2]/[3] 取值，禁止對這些表用 # 或 ipairs
 --   s / e = entity 鍵（"n<id>" npc、"o<id>" object）
-QMG_Meta = {schema=5,sourceVersion="fixture-1",officialExportDate="2026-11-01",wagoBuild="1.15.0.99999",exportedAt="2026-11-23T00:00:00+00:00",env="prod",quests=5,entities=2}
+QMG_Meta = {schema=6,sourceVersion="fixture-1",officialExportDate="2026-11-01",wagoBuild="1.15.0.99999",exportedAt="2026-11-23T00:00:00+00:00",env="prod",quests=5,entities=2}
 QMG_Data = {fmt=1}
 QMG_Data.q = {
 ix="9900001:244,9900002:170,9900003:113,9900004:54,9900005:154",
@@ -24,3 +24,6 @@ s="{n=s12:影牙城堡,t=s7:dungeon,b={s12:雷希戈爾,s18:大法師阿魯高},
 QMG_Data.x = {
 ix="33:17,409:9",
 s="{9900001,9900002}{9900002}"}
+QMG_Data.i = {
+ix="6975:16,12345:16",
+s="s12:旋風之斧s12:測試之劍"}

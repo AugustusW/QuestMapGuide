@@ -27,7 +27,7 @@ If this addon helps you, a star on the repo helps other players find it. 覺得�
 - 清單依任務等級由低到高排序（沒有等級的排最後，同等級依名稱）；搜尋結果先排序，再取前 200 筆。
 - 任務名稱後會標示類型（例如地下城、團隊、精英、PvP），資料中沒有對應類型的不標示。
 - 篩選：排除其他職業、其他專業、另一陣營（也會排除另一陣營種族限定的任務；預設全勾）；可選擇顯示已完成、顯示節慶任務（預設只藏還沒接的節慶任務，日誌中與已完成的照常列出；暗月馬戲團的任務一律顯示，名稱後標示「暗月」）。前置任務未完成或同組任務已完成的任務會淡化。
-- 搜尋框：搜任務中文名、英文名與起點 NPC 名稱，範圍是全部任務（不限這張地圖），最多顯示 200 筆。搜尋時標題改顯示搜尋結果筆數。
+- 搜尋框：搜任務中文名、英文名、起點 NPC 名稱與獎勵物品名稱（內建約 2,650 種物品的中文名，其他物品遊戲載入過後也搜得到），範圍是全部任務（不限這張地圖），最多顯示 200 筆。搜尋時標題改顯示搜尋結果筆數。
 - 點任務列：地圖上標出起點，並開啟任務明細。明細仿遊戲任務視窗的版面：任務描述（會代入角色名稱、種族、職業與性別用詞，內容過長時可捲動）、獎勵、經驗值、前置與後續任務、限制。
 - 獎勵物品顯示成圖示按鈕（含品質顏色與數量），滑鼠指向會顯示物品提示；物品資料尚未載入時先顯示問號與「物品 #編號」，載入後自動更新。
 - 金錢以金、銀、銅圖示顯示；數值為 0 的單位不顯示，全為 0 則整行不出現。
@@ -39,13 +39,14 @@ If this addon helps you, a star on the repo helps other players find it. 覺得�
 - 副本：面板右上角的「副本」選單可選 52 個地城與團隊副本，看首領與關聯任務；人在副本裡打開地圖會自動切到該副本的指南。任務明細有「副本」列，點了切到副本指南。
 - Shift 點任務列或明細的任務名稱，貼進聊天：日誌裡的任務貼成任務連結，其他任務貼純文字「[任務名稱]」（伺服器會把日誌外任務的連結轉成純文字）。
 - 小地圖插件選單點「任務地圖指南」可開關世界地圖。
+- 字型設定：「選項 → 插件」或 `/qmg config`，可選跟隨遊戲（預設）或遊戲內建的中文字型（楷體、黑體、黑體粗、bLEI00D、AR 楷體），字級 80% 到 130%，存在帳號裡；「恢復預設」改回預設。
 
 - A panel beside the world map listing the quests on the current zone map. Tabs: open, in log, done, all; the header shows "Available N / M".
 - Each row shows a status icon (available, in progress, completed), quest level with difficulty colour, the starting NPC and coordinates. Rows are one line high; long text is truncated and the row tooltip shows the full text.
 - The list is sorted by quest level, lowest first (quests without a level last, ties by name). Search results are sorted first, then cut to the first 200.
 - A quest-type tag follows the name (for example Dungeon, Raid, Elite, PvP); quests whose type is not in the data get no tag.
 - Filters: hide other classes, other professions and the other faction (also hides quests limited to the other faction's races; all on by default); completed quests and holiday quests can be shown (by default only holiday quests you have not accepted are hidden, those in your log or completed stay listed; Darkmoon Faire quests are always listed and tagged "Darkmoon"). Quests whose prerequisite is unfinished, or whose group was already completed, are dimmed.
-- Search box: matches quest names (zhTW and English) and starting NPC names across all quests, not only this map, up to 200 results. While a search is active the header shows the result count instead.
+- Search box: matches quest names (zhTW and English), starting NPC names and reward item names (zhTW names for about 2,650 items are bundled; others match once the client has loaded them) across all quests, not only this map, up to 200 results. While a search is active the header shows the result count instead.
 - Selecting a row marks the starting point on the map and opens the quest detail, laid out like the game's quest window: description (with player name, race, class and gender wording filled in; scrolls when long), rewards, experience, prerequisites and follow-ups, restrictions.
 - Reward items are icon buttons (quality colour, count) with the item tooltip on hover; until item data has loaded a question-mark icon and "Item #id" are shown, then updated.
 - Money is shown with gold, silver and copper icons; zero units are left out, and the line is omitted when all are zero.
@@ -57,13 +58,16 @@ If this addon helps you, a star on the repo helps other players find it. 覺得�
 - Dungeons: the "Dungeon" menu at the top right of the panel lists 52 dungeons and raids with their bosses and linked quests; inside a dungeon the panel switches to that dungeon's guide when you open the map. The quest detail has a "Dungeon" line that opens the guide.
 - Shift-click a quest row or the quest title in the detail to paste it into chat: quests in your log become a quest link, others plain text "[quest name]" (the server turns links to quests outside your log into plain text).
 - Clicking QuestMapGuide in the minimap add-on menu opens and closes the world map.
+- Font settings: Options → AddOns, or `/qmg config`. Follow the game font (default) or pick one of the client's built-in Chinese fonts (Kai, Hei, Hei bold, bLEI00D, AR Kai), with text size from 80% to 130%, saved per account; "Reset" restores the defaults.
 
 ## 指令 Commands
 
+- `/qmg config`：開啟字型設定視窗。
 - `/qmg probe`：確認插件用到的 API、widget 方法與範本在這個客戶端是否存在（包含事件註冊失敗的名單），結果寫入存檔。
 - `/qmg stats`：顯示內建資料的任務筆數、解析時間與記憶體用量。解析超過 150 ms 或記憶體超過 20 MB 會多一行提示。
 - `/qmg obs`：顯示目前遊戲紀錄記了幾個任務。
 
+- `/qmg config`: opens the font settings window.
 - `/qmg probe`: checks which APIs, widget methods and templates the addon uses exist on this client (including any events that failed to register), and saves the result.
 - `/qmg stats`: prints the quest count, parse time and memory use of the bundled data. A second line appears when parsing exceeds 150 ms or memory exceeds 20 MB.
 - `/qmg obs`: prints how many quests the in-game records cover.

@@ -570,20 +570,23 @@ local function buildFrame()
   backBtn:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -8)
   backBtn.box = Theme.box(backBtn)
   Theme.boxColor(backBtn.box, Theme.BTN_BG, Theme.BTN_EDGE)
-  backBtn.fs = backBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  backBtn.fs = ns.Font.fontString(backBtn, "Normal")
   backBtn.fs:SetPoint("CENTER", backBtn, "CENTER", 0, 0)
   backBtn.fs:SetText(L("backToList"))
   backBtn.fs:SetTextColor(HEAD[1], HEAD[2], HEAD[3])
-  local bw = backBtn.fs:GetStringWidth()
-  if type(bw) ~= "number" or bw <= 0 then bw = 80 end
-  backBtn:SetSize(bw + 16, 22)
+  local function sizeBack()
+    local bw = backBtn.fs:GetStringWidth()
+    if type(bw) ~= "number" or bw <= 0 then bw = 80 end
+    backBtn:SetSize(bw + 16, 22)
+  end
+  sizeBack()
   backBtn:SetScript("OnClick", function() Detail.Close() end)
   Detail.backButton = backBtn
 
   for i = 1, MAXL do
     local b = CreateFrame("Button", nil, frame)
     b:SetWidth(LINEW)   -- 整行寬都是可點區域
-    b.fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.fs = ns.Font.fontString(b, "Highlight")
     b.fs:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
     b.fs:SetWidth(LINEW)
     b.fs:SetJustifyH("LEFT")
@@ -608,7 +611,7 @@ local function buildFrame()
   end
   -- 量文字高度用的 FontString（固定全寬；不借用列按鈕的，列按鈕的寬度會因連結縮排而變）。
   -- 量完清空文字，不會畫出東西
-  measure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  measure = ns.Font.fontString(frame, "Highlight")
   measure:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, 0)
   measure:SetWidth(LINEW)
   measure:SetJustifyH("LEFT")
@@ -623,12 +626,12 @@ local function buildFrame()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
     b.icon:SetSize(ICON - 2, ICON - 2)
-    b.nameFs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.nameFs = ns.Font.fontString(b, "Highlight")
     b.nameFs:SetPoint("LEFT", b, "LEFT", ICON + 4, 0)
     b.nameFs:SetWidth(LINEW - ICON - 8)
     b.nameFs:SetJustifyH("LEFT")
     b.nameFs:SetWordWrap(false)
-    b.countFs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.countFs = ns.Font.fontString(b, "Highlight")
     b.countFs:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", ICON - 3, 2)
     b.countFs:SetJustifyH("RIGHT")
     b:SetScript("OnEnter", function(self)
@@ -656,6 +659,11 @@ local function buildFrame()
   end)
   frame:Hide()
   Detail.frame = frame
+  -- 字型或字級變更：「回清單」鈕寬度重量；開著的明細重排（行高重新量測，看不到時標記過期）
+  ns.Font.onChange(function()
+    sizeBack()
+    Detail.Refresh()
+  end)
 end
 
 ns.Core.on("ADDON_LOADED", function(name)

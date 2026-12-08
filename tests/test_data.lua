@@ -44,6 +44,21 @@ H.eq(D.desc(9900003), nil, "description null → nil")
 H.eq(D.desc(9900004), nil, "缺描述 → nil")
 H.eq(D.desc(1), nil, "沒有的任務 desc nil"); H.eq(D.desc(nil), nil, "nil id 不爆")
 H.eq(D.quest(9900001).description, nil, "任務記錄沒有 description")
+
+-- 道具名稱組 i（schema 6）：itemName(id) 回字串；未知 id nil
+H.eq(type(D.itemName), "function", "Data.itemName")
+H.eq(D.itemName(6975), "旋風之斧", "itemName 命中")
+H.eq(D.itemName(12345), "測試之劍", "itemName 第二筆")
+H.eq(D.itemName(1), nil, "未知道具 nil"); H.eq(D.itemName(nil), nil, "itemName(nil) 不爆")
+do  -- 舊格式資料（沒有 QMG_Data.i）：回 nil 不報錯
+  H.reset({ locale = "zhTW" })
+  QMG_Data, QMG_Meta = nil, nil
+  dofile(H.dir .. "/tools/fixtures/export_v2_small.lua")
+  QMG_Data.i = nil
+  local nsOld = H.load(H.tocFiles("QuestMapGuide_Forever.toc"))
+  H.eq(nsOld.Data.itemName(6975), nil, "沒有 i 組時 itemName 回 nil")
+end
+setup()
 H.eq(D.quest(9900001).d, nil, "任務記錄沒有 d")
 
 -- 搜尋不碰描述：用同一份資料跑一次搜尋，描述解碼計數仍為 0

@@ -233,3 +233,51 @@ H.eq(sel, 4242, "出錯也還原原選取")
 for _, k in ipairs({ "GetQuestLogSelection", "SelectQuestLogEntry", "GetNumQuestLogChoices", "GetNumQuestLogRewards",
   "GetQuestLogItemLink", "GetQuestLogChoiceInfo", "GetQuestLogRewardInfo", "InCombatLockdown" }) do _G[k] = nil end
 for _, k in ipairs({ "UnitSex", "ITEM_QUALITY_COLORS", "C_Item", "GetMoneyString", "GetQuestLogRewardXP", "C_QuestLog" }) do _G[k] = nil end
+
+-- 遊戲字型探測：5 個 GameFont 物件的 GetFont（路徑、大小、旗標），各包 pcall
+for _, n in ipairs({ "CreateFont", "Settings.RegisterCanvasLayoutCategory", "Settings.RegisterAddOnCategory" }) do
+  local has = {}
+  for _, a in ipairs(ns.Probe.APIS) do has[a] = true end
+  H.check(has[n], "APIS 含 " .. n)
+end
+do
+  local has = {}
+  for _, t in ipairs(ns.Probe.TEMPLATES) do has[t] = true end
+  H.check(has.MinimalSliderWithSteppersTemplate, "TEMPLATES 含 MinimalSliderWithSteppersTemplate")
+  H.check(has.OptionsSliderTemplate, "TEMPLATES 含 OptionsSliderTemplate")
+  -- 永恆實機（2026-12-08）：用 "Frame" 建滑桿樣板，樣板 OnLoad 呼叫 IsEnabled 會報錯；每個樣板要用它的框架類型建
+  local made, real = {}, CreateFrame
+  local frames = {}
+  CreateFrame = function(kind, name, parent, template)
+    if template then made[template] = kind end
+    local f = real(kind, name, parent, template)
+    if template then frames[template] = f; f:Show() end   -- 遊戲裡沒父框架的新框架預設是顯示的
+    return f
+  end
+  ns.Probe.manifest()
+  CreateFrame = real
+  H.eq(frames.InputBoxTemplate:IsShown(), false, "探測建的 EditBox 有藏起來")
+  H.eq(frames.InputBoxTemplate._autoFocus, false, "探測建的 EditBox 不搶焦點")
+  local want = { UIPanelButtonTemplate = "Button", UICheckButtonTemplate = "CheckButton", InputBoxTemplate = "EditBox",
+    WowStyle1DropdownTemplate = "DropdownButton", UIPanelScrollFrameTemplate = "ScrollFrame", OptionsSliderTemplate = "Slider",
+    BasicFrameTemplateWithInset = "Frame", MinimalSliderWithSteppersTemplate = "Frame" }
+  for _, t in ipairs(ns.Probe.TEMPLATES) do
+    H.eq(made[t], want[t], "樣板 " .. t .. " 用對應的框架類型建立")
+  end
+end
+_G.GameFontNormal = { GetFont = function() return "Fonts\\bKAI00M.TTF", 14, "OUTLINE" end }
+_G.GameFontNormalSmall = { GetFont = function() error("boom") end }   -- 單一字型出錯不得影響其他
+_G.GameFontNormalLarge = { GetFont = function() return "Fonts\\bKAI00M.TTF", 18, "" end }
+-- GameFontHighlight 不存在；GameFontDisableSmall 為空表（沒有 GetFont）
+_G.GameFontDisableSmall = {}
+SlashCmdList.QUESTMAPGUIDE("probe")
+local fonts = QuestMapGuideDB.probe.fonts
+H.eq(type(fonts), "table", "probe.fonts 存在")
+H.eq(fonts.GameFontNormal.path, "Fonts\\bKAI00M.TTF", "GameFontNormal 路徑")
+H.eq(fonts.GameFontNormal.size, 14, "GameFontNormal 大小")
+H.eq(fonts.GameFontNormal.flags, "OUTLINE", "GameFontNormal 旗標")
+H.eq(fonts.GameFontNormalLarge.size, 18, "GameFontNormalLarge 大小")
+H.eq(fonts.GameFontNormalSmall.err ~= nil, true, "GetFont 出錯時記 err")
+H.eq(fonts.GameFontHighlight, "none", "字型物件不存在記 none")
+H.eq(fonts.GameFontDisableSmall, "none", "沒有 GetFont 記 none")
+_G.GameFontNormal, _G.GameFontNormalSmall, _G.GameFontNormalLarge, _G.GameFontDisableSmall = nil, nil, nil, nil

@@ -85,6 +85,7 @@ Core.on("ADDON_LOADED", function(name)
   QuestMapGuideDB = QuestMapGuideDB or {}
   QuestMapGuideCharDB = QuestMapGuideCharDB or {}
   QuestMapGuideDB.version = QuestMapGuideDB.version or DB_VERSION
+  if type(QuestMapGuideDB.font) ~= "table" then QuestMapGuideDB.font = { face = "game", scale = 1.0 } end  -- 字型設定（Font.lua）
   QuestMapGuideDB.npcNames = QuestMapGuideDB.npcNames or {}  -- 學到的繁中 NPC 名稱（Learn.lua）
   Core.recordBadEvents()
 end)
@@ -93,8 +94,11 @@ SLASH_QUESTMAPGUIDE1 = "/qmg"
 SlashCmdList.QUESTMAPGUIDE = function(msg)
   local sub, args = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
   local fn = Core.slash[sub]
-  if fn then fn(args) else print("|cffc9a24a" .. ns.L("panelTitle") .. "|r /qmg") end
+  if fn then fn(args) else print("|cffc9a24a" .. ns.L("panelTitle") .. "|r /qmg config - " .. ns.L("configHint")) end
 end
+
+-- /qmg config：開獨立設定視窗（永恆的 Settings.OpenToCategory 不會跳頁，所以不用）
+function Core.slash.config() ns.Settings.open() end
 
 -- /qmg stats：內建資料的解析時間與記憶體（LoadStart／LoadEnd 量測）
 local STATS_MAX_MS, STATS_MAX_MB = 150, 20

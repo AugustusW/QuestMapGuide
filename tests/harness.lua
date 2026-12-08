@@ -31,15 +31,23 @@ local function widget(kind)
       self._events[ev] = true
     end,
     UnregisterEvent = function(self, ev) self._events[ev] = nil end,
+    SetAutoFocus = function(self, v) self._autoFocus = v end,
     Show = function(self)
       local was = self._shown
       self._shown = true
       -- 模擬遊戲：由隱藏變顯示時觸發 OnShow；子物件（自己已設為顯示的）也跟著觸發
       if not was then
         if self._scripts.OnShow then self._scripts.OnShow(self) end
-        for _, child in ipairs(self._children or {}) do
-          if child._shown and child._scripts.OnShow then child._scripts.OnShow(child) end
+        -- 後代只有在它與被顯示的框架之間每一層都是顯示狀態才收到 OnShow（遊戲如此）
+        local function down(node)
+          for _, child in ipairs(node._children or {}) do
+            if child._parent == node and child._shown then
+              if child._scripts.OnShow then child._scripts.OnShow(child) end
+              down(child)
+            end
+          end
         end
+        down(self)
       end
     end,
     Hide = function(self)
@@ -95,6 +103,58 @@ local function widget(kind)
       end
       return lines * 14
     end,
+    -- 字型（Font 物件與 FontString 共用）。遊戲實測：SetFont 沒有回傳值，字型檔不存在時丟
+    -- "Invalid font asset (<path>): file not found"，所以呼叫端必須 pcall。H.missingFonts[path]=true 模擬缺檔。
+    SetFont = function(self, path, size, flags)
+      if (H.missingFonts or {})[path] then error("Invalid font asset (" .. tostring(path) .. "): file not found", 2) end
+      self._font, self._inherit = { path, size, flags or "" }, nil
+    end,
+    -- 沿繼承鏈找字型；鏈繞回自己時遊戲會堆疊溢位崩潰，這裡丟錯（用遞迴尾呼叫會無限迴圈卡住測試）
+    GetFont = function(self)
+      local cur, n = self, 0
+      while not cur._font and cur._inherit do
+        cur = cur._inherit
+        n = n + 1
+        if n > 50 then error("STACK_OVERFLOW: font object inheritance cycle", 2) end
+      end
+      local f = cur._font or { "Fonts\\FRIZQT__.TTF", 12, "" }
+      return f[1], f[2], f[3]
+    end,
+    -- 永恆實機（2026-12-08 測試版 3「恢復預設不會恢復原樣」）：Font 物件 SetFont 過之後，
+    -- 自己設的字型／字級會一直蓋在繼承來源上面，SetFontObject 不會清掉；FontString 照舊視為改用新物件
+    SetFontObject = function(self, o)
+      self._inherit = o
+      if self._kind ~= "Font" then self._font = nil end
+    end,
+    GetFontObject = function(self) return self._inherit end,
+    CopyFontObject = function(self, o)
+      local p, sz, fl = o:GetFont()
+      self._font, self._inherit = { p, sz, fl }, nil
+    end,
+    SetShadowOffset = function(self, x, y) self._shadow = { x, y } end,
+    -- 滑桿：存值、限制範圍；SetValue 只在值改變時觸發 OnValueChanged（遊戲的程式設值也會觸發，但同值不會）
+    SetMinMaxValues = function(self, lo, hi) self._lo, self._hi = lo, hi end,
+    SetValueStep = function(self, v) self._step = v end,
+    GetValue = function(self) return self._value or 0 end,
+    SetValue = function(self, v)
+      v = math.max(self._lo or -math.huge, math.min(self._hi or math.huge, v))
+      if v == self._value then return end
+      self._value = v
+      if self._scripts.OnValueChanged then self._scripts.OnValueChanged(self, v) end
+    end,
+    SetOrientation = function(self, o) self._orientation = o end,
+    SetBackdrop = function(self, b) self._backdrop = b end,
+    SetThumbTexture = function(self, t) self._thumb = self._thumb or widget("Texture"); self._thumb._tex = t end,
+    GetThumbTexture = function(self) self._thumb = self._thumb or widget("Texture"); return self._thumb end,
+    -- DropdownButton（WowStyle1DropdownTemplate）：SetupMenu 記下產生函式，GenerateMenu 重跑並把 CreateRadio 收進 _entries
+    SetupMenu = function(self, gen) self._gen = gen end,
+    GenerateMenu = function(self)
+      self._entries = {}
+      local root = { CreateRadio = function(_, label, isSelected, select)
+        table.insert(self._entries, { label = label, isSelected = isSelected, select = select })
+      end }
+      if self._gen then self._gen(self, root) end
+    end,
     CreateFontString = function(self) return widget("FontString") end,
     CreateTexture = function(self, _, layer, _, sub)
       local t = widget("Texture"); t._layer, t._sub = layer, sub; return t
@@ -134,7 +194,9 @@ function H.reset(opts)
   H.manifest = manifest
   H.frames = {}
   H.eventWhitelist = nil
+  H.missingFonts, H.settingsCategories = {}, {}
   H.focus = nil
+  H.framesStartShown = nil
   H.mapId = 1429
   H.mapTypes = { [1429] = 3, [1453] = 3, [1500] = 3, [1414] = 2 }  -- 沒列到的地圖 GetMapInfo 回 nil
   QuestMapGuideDB, QuestMapGuideCharDB = nil, nil
@@ -147,13 +209,62 @@ function H.reset(opts)
       local f = widget(kind); f._name = name; table.insert(H.frames, f)
       -- 遊戲預設：EditBox 建立時 autoFocus 為 true，建立當下（可見時）就取得鍵盤焦點
       if kind == "EditBox" then H.focus = f end
+      -- InputBoxTemplate 給 EditBox 的字型物件（ChatFontNormal）；測試沒建就補一個
+      if kind == "EditBox" and template == "InputBoxTemplate" then
+        if not _G.ChatFontNormal then
+          local cf = CreateFont("ChatFontNormal"); cf:SetFont("Fonts\\ARHei.ttf", 14, ""); H.installed.ChatFontNormal = true
+        end
+        -- 遊戲實測（0.5.0 測試版 1 崩潰紀錄）：GetFontObject 回的是這個 EditBox 自己的匿名字型物件，
+        -- 不是 ChatFontNormal；EditBox:SetFontObject(o) 改的是那個匿名物件的來源。
+        -- 若 o 的繼承鏈繞回這個匿名物件，用戶端無限遞迴、堆疊溢位崩潰（這裡丟錯模擬）。
+        local inst = widget("Font"); inst._inherit = _G.ChatFontNormal
+        f._fontInst = inst
+        f.GetFontObject = function(self) return self._fontInst end
+        f.SetFontObject = function(self, o)
+          local cur, n = o, 0
+          while cur do
+            if cur == self._fontInst then error("STACK_OVERFLOW: font object inheritance cycle", 2) end
+            n = n + 1; if n > 50 then break end
+            cur = cur._inherit
+          end
+          self._fontInst._inherit, self._fontInst._font, self._font = o, nil, nil
+        end
+        f.GetFont = function(self)
+          if self._font then return self._font[1], self._font[2], self._font[3] end
+          return self._fontInst:GetFont()
+        end
+      end
+      -- 遊戲預設：新建框架是顯示狀態（H.framesStartShown 開著才模擬，其他測試維持預設隱藏）
+      if H.framesStartShown then f._shown = true end
       -- 子物件掛到最上層父物件，讓 Hide 能通知（模擬遊戲：父框架隱藏時子物件也觸發 OnHide）
-      local top = parent
-      while top and top._parent do top = top._parent end
-      if parent then f._parent = parent; top._children = top._children or {}; table.insert(top._children, f) end
+      -- 每一層祖先都登記（Show／Hide 對任一層框架呼叫，後代都要跟著收到 OnShow／OnHide）
+      if parent then
+        f._parent = parent
+        local anc = parent
+        while anc do anc._children = anc._children or {}; table.insert(anc._children, f); anc = anc._parent end
+      end
       if name then _G[name] = f end
       return f
     end,
+    -- 永恆專屬全域（manifest ALWAYS_FOREVER）：CreateFont 回 Font 假物件；Settings 只記錄註冊
+    -- （遊戲實測 OpenToCategory 不會跳轉，這裡不模擬跳轉）
+    CreateFont = function(name)
+      -- 永恆實機（2026-12-08）：不帶名稱會丟錯 Usage: CreateFont("name")
+      if type(name) ~= "string" then error('Usage: CreateFont("name")', 2) end
+      local f = widget("Font"); f._name = name
+      if name then _G[name] = f end
+      return f
+    end,
+    Settings = {
+      RegisterCanvasLayoutCategory = function(panel, name)
+        local cat = { panel = panel, name = name, ID = name }
+        H.settingsCategories = H.settingsCategories or {}
+        table.insert(H.settingsCategories, cat)
+        return cat
+      end,
+      RegisterAddOnCategory = function(cat) cat.registered = true end,
+    },
+    SettingsPanel = widget("Frame"),
     GetLocale = function() return opts.locale or "zhTW" end,
     GetBuildInfo = function() return "1.60.1", "70399", "Nov 1 2026", 16001 end,
     UIParent = widget("Frame"),

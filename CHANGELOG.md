@@ -2,6 +2,38 @@
 
 每個版本一段，標題是 `## <版本>`；段內小標用 `###`。從 0.3.0 起英文在上、中文在下，中間用 `---` 分隔。發版時 GitHub Release 與 CurseForge 的更新說明取自對應的段落。
 
+## 0.5.0
+
+### Font settings
+
+- New settings page under Options → AddOns, and a standalone window with `/qmg config`. Pick the font for the panel and quest detail: follow the game (default), or one of the Chinese fonts built into the client (Kai, Hei, Hei bold, bLEI00D, AR Kai). Text size goes from 80% to 130%. Settings are saved per account.
+- With "Follow game" at 100% the panel looks exactly as before, and still follows the game font when another addon changes it.
+- "Reset" returns the font and size to the defaults.
+
+### Search by reward
+
+- The search box also matches reward item names, so searching an item finds the quests that give it (for example 旋風之斧). Item names are bundled for about 2,650 rewards; other rewards become searchable once the game client has loaded them.
+
+### Data update
+
+- Quest data re-exported on 2026-12-08 with reward item names.
+
+---
+
+### 字型設定
+
+- 新增設定頁，在「選項 → 插件」裡，也可以用 `/qmg config` 開獨立視窗。可替面板與任務明細選字型：跟隨遊戲（預設），或遊戲內建的中文字型（楷體、黑體、黑體粗、bLEI00D、AR 楷體）；字級 80% 到 130%。設定存在帳號裡
+- 「跟隨遊戲」加 100% 時，外觀跟以前完全一樣；其他插件換了遊戲字型時照樣跟著變
+- 「恢復預設」把字型與字級改回預設
+
+### 用獎勵搜尋
+
+- 搜尋框也比對獎勵物品名稱，搜物品就能找到給這個物品的任務（例如旋風之斧）。約 2,650 種獎勵物品的名稱已內建，其他物品在遊戲載入過之後也搜得到
+
+### 資料更新
+
+- 任務資料於 2026-12-08 重新匯出，加入獎勵物品名稱
+
 ## 0.4.2
 
 ### Fixes

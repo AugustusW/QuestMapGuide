@@ -21,24 +21,36 @@ local function load(locale)
   return ns
 end
 
+-- 正式資料只認 prod（發佈用）：dev 匯出沒有 prod 的人工校正（例如任務 834 陣營），不能進發佈包。
+-- 開發中要暫時驗 dev 資料，必須明確設環境變數 QMG_REALDATA_ALLOW_DEV=1（tools/check.sh 不會設）；
+-- 沒設時 env 不是 prod 就整支測試失敗
+local EXPECT = {
+  -- 2026-12-08 schema 6 匯出（prod 匯出＋V319 規則的道具名稱）；重新匯出後有意更新
+  prod = { schema = 6, quests = 6853, holiday = 157, circus = 70, f834 = "H" },
+}
+if os.getenv("QMG_REALDATA_ALLOW_DEV") == "1" then
+  EXPECT.dev = { schema = 6, quests = 6655, holiday = 156, circus = 69, f834 = false }
+end
+
 local function count(t) local c = 0 for _ in pairs(t) do c = c + 1 end return c end
 
 for _, locale in ipairs({ "zhTW", "enUS" }) do
   local ns = load(locale)
-  H.eq(QMG_Meta.env, "prod", locale .. " 正式資料來自 prod")
-  H.eq(QMG_Meta.schema, 5, locale .. " schema 5（V298）")
+  local X = EXPECT[QMG_Meta.env]
+  H.check(X ~= nil, locale .. " 正式資料必須是 prod 匯出：" .. tostring(QMG_Meta.env))
+  X = X or EXPECT.prod
+  H.eq(QMG_Meta.schema, X.schema, locale .. " schema")
   local D = ns.Data
   H.eq(#D.questIds(), QMG_Meta.quests, locale .. " Meta.quests 與實際任務數一致")
   H.eq(#D.entityKeys(), QMG_Meta.entities, locale .. " Meta.entities 與實際數一致")
-  -- 2026-12-04 0.4.1 匯出（prod，官方下架 36 筆、遊戲紀錄新增 4 筆）；重新匯出後有意更新
-  H.eq(QMG_Meta.quests, 6853, locale .. " 任務數（綁 2026-12-04 0.4.1 匯出）")
+  H.eq(QMG_Meta.quests, X.quests, locale .. " 任務數（綁該次匯出）")
   -- V298 副本：52 個副本；1014 除掉阿魯高 在影牙城堡
   H.eq(#D.dungeons(), 52, locale .. " 副本數")
   H.eq(D.dungeon(33).n, "影牙城堡", locale .. " 副本 33 名稱")
   -- 0.4.2 陣營修正（AgentSpace 種族推導陣營）：官方沒標陣營的單陣營任務要有 f，「排除另一陣營」才擋得到
   H.eq(D.quest(7).f, "A", locale .. " 任務 7 聯盟（由種族推導）")
   H.eq(D.quest(788).f, "H", locale .. " 任務 788 部落（由種族推導）")
-  H.eq(D.quest(834).f, "H", locale .. " 任務 834 部落（校正）")
+  if X.f834 then H.eq(D.quest(834).f, X.f834, locale .. " 任務 834 部落（校正）") end
   local hit = false
   for _, id in ipairs(D.byDungeon(33)) do if id == 1014 then hit = true end end
   H.check(hit, locale .. " 影牙城堡含 1014")
@@ -122,7 +134,26 @@ do
     local h = ns.Data.quest(id).h
     if h then c[h] = c[h] + 1 end
   end
-  H.eq(c[1], 157, "正式資料節慶任務數")
-  H.eq(c[2], 70, "正式資料暗月馬戲團任務數")
+  local X = EXPECT[QMG_Meta.env] or EXPECT.prod
+  H.eq(c[1], X.holiday, "正式資料節慶任務數")
+  H.eq(c[2], X.circus, "正式資料暗月馬戲團任務數")
   H.eq(ns.Filter.titled("x", nil, nil, ns.Data.quest(6961).h), "x (節慶)", "冬天爺爺任務（6961）標節慶")
+end
+
+-- 0.5.0 獎勵搜尋：schema 6 的道具名稱（Data.itemName）要真的進正式資料。
+-- 6975 旋風之斧是任務 1792（旋風武器）的選擇獎勵之一
+do
+  local ns = load("zhTW")
+  do
+    H.eq(ns.Data.itemName(6975), "旋風之斧", "正式資料 6975 的繁中名稱")
+    local q = ns.Data.quest(1792)
+    local has = false
+    for _, r in ipairs(q.ri) do if r[1] == 6975 then has = true end end
+    H.check(has, "任務 1792 的獎勵含 6975")
+    ns.Panel.Refresh(1429)
+    ns.Panel.SetTab("all"); ns.Panel.SetSearch("旋風之斧")
+    local found = false
+    for _, r in ipairs(ns.Panel.Rows()) do if r.questId == 1792 then found = true end end
+    H.check(found, "搜尋獎勵「旋風之斧」找得到任務 1792")
+  end
 end

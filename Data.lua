@@ -62,11 +62,12 @@ local function open(group)
   return { s = group.s, idx = idx }
 end
 
-local Q, E, M, DS, G, X = EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY
+local Q, E, M, DS, G, X, IT = EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY
 local raw = QMG_Data
 if type(raw) == "table" and raw.fmt == FORMAT then
   Q, E, M, DS = open(raw.q), open(raw.e), open(raw.m), open(raw.d)
   G, X = open(raw.g), open(raw.x)   -- V298 副本與副本索引；舊資料檔沒有這兩組就是空
+  IT = open(raw.i)                  -- schema 6 道具名稱；舊資料檔沒有這組就是空
 end
 QMG_Data = nil   -- 字串只留在上面幾組；全域表與索引字串不必常駐
 
@@ -185,6 +186,13 @@ function Data.desc(id)
   return (dec(DS.s, p))
 end
 function Data.DescDecodes() return descDecodes end
+
+-- 道具名稱：itemId → 繁中名稱字串（同 desc 的形式，用到才解碼）。沒有（含舊資料檔沒有 i 組）就 nil
+function Data.itemName(id)
+  local p = id ~= nil and IT.idx[id]
+  if not p then return nil end
+  return (dec(IT.s, p))
+end
 
 -- entity：鍵是 "n<id>"（npc）或 "o<id>"（object）。回傳 {n=名稱, sp={{m=,x=,y=}…}}；沒有就 nil
 -- 合成鍵 "x..."：由遊戲紀錄合成（見上方 obsKeys），名稱同時放 n 與 zh

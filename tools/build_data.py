@@ -6,12 +6,13 @@
 輸出（Lua 5.1 全域）：
   QMG_Meta   匯出資訊（小表，載入後直接可讀）
   QMG_Data   打包資料，由 Data.lua 建索引後以 ns.Data 提供讀取；Panel／Pins 不直接碰它
-             {fmt=格式版本, q=任務, e=entity, m=地圖索引, d=任務描述, g=副本, x=副本索引}，每一組是 {ix=索引字串, s=資料字串}：
+             {fmt=格式版本, q=任務, e=entity, m=地圖索引, d=任務描述, g=副本, x=副本索引, i=道具名稱}，每一組是 {ix=索引字串, s=資料字串}：
              s 是一長串依序接起來的記錄，ix 是 "鍵:記錄位元組數,鍵:位元組數,…"（Data.lua 載入時掃一遍成雜湊）。
              記錄只在被讀取時才解碼成表，所以常駐記憶體只有字串本身。
              鍵：任務是 questId 數字；entity 是 "n<id>"（npc）或 "o<id>"（object）——id 會撞，所以加 kind 前綴，
              任務的 s／e 引用同一種鍵；地圖是 uiMapId，值是遞增的 questId 清單。
              d 是 questId → 描述字串（值是字串不是表；換行一律 \n；沒有描述的任務沒有該鍵）。任務記錄不含描述。
+             i 是 itemId → 繁中名稱字串（schema 6，匯出的頂層 items；同 d 的形式，只在被讀取時解碼；Data.itemName 讀取）。
 記錄編碼（解碼器是 Data.lua 的 dec）：
   {…}        表；內容是 "鍵=值" 或位置式的值，以逗號分隔（位置式的 nil 寫 ~，佔一個位置）
   ~ T F      nil／true／false
@@ -33,7 +34,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-SCHEMA = 5  # V298：AgentSpace 匯出 schemaVersion 5（任務 dungeons、頂層 dungeons 副本表）
+SCHEMA = 6  # AgentSpace 匯出 schemaVersion 6（5 起有任務 dungeons、頂層 dungeons 副本表；6 加頂層 items 道具名稱）
 FORMAT = 1  # QMG_Data.fmt；編碼或索引改變時加一，Data.lua 不認得的版本就當沒有資料
 KIND_PREFIX = {"npc": "n", "object": "o"}
 FACTION = {"ALLIANCE": "A", "HORDE": "H"}
@@ -132,6 +133,12 @@ def check_simplified(data) -> None:
         hit = sorted(set(e.get("nameZhTw") or "") & set(SIMPLIFIED_CHARS))
         if hit:
             bad.append(f"entity {KIND_PREFIX.get(e.get('kind'), '?')}{e.get('entityId')} nameZhTw 含簡體字 {''.join(hit)}")
+    for it in data.get("items") or []:
+        if not isinstance(it, dict) or not isinstance(it.get("names"), dict):
+            continue  # 形狀錯誤由 item_names 擋下
+        hit = sorted(set(it["names"].get("zh_TW") or "") & set(SIMPLIFIED_CHARS)) if isinstance(it["names"].get("zh_TW"), str) else []
+        if hit:
+            bad.append(f"道具 {it.get('id')} zh_TW 含簡體字 {''.join(hit)}")
     if bad:
         raise BuildError("簡體防線失敗：\n  " + "\n  ".join(bad))
 
@@ -145,6 +152,23 @@ def description_text(q):
         raise BuildError(f"任務 {q['questId']} description 必須是字串或 null，得到 {type(d).__name__}")
     d = d.replace("\r\n", "\n").replace("\r", "\n")
     return d if d.strip() else None
+
+
+def item_names(data) -> dict:
+    """匯出的頂層 items → {itemId: zh_TW 名稱}；缺 items、元素缺整數 id、names.zh_TW 不是字串即 BuildError。"""
+    items = data.get("items")
+    if not isinstance(items, list):
+        raise BuildError("匯出缺少頂層 items（schemaVersion 6 必須有道具名稱表）")
+    out = {}
+    for n, it in enumerate(items):
+        iid = it.get("id") if isinstance(it, dict) else None
+        if not isinstance(iid, int) or isinstance(iid, bool):
+            raise BuildError(f"items[{n}] 缺整數 id")
+        name = (it.get("names") or {}).get("zh_TW") if isinstance(it.get("names"), dict) else None
+        if not isinstance(name, str):
+            raise BuildError(f"items[{n}]（id {iid}）names.zh_TW 必須是字串")
+        out[iid] = name
+    return out
 
 
 def _relation_ids(lst, qid, field):
@@ -269,6 +293,7 @@ def prepare(data):
     if data.get("env") != "prod":
         print(f"警告：匯出的 env 是 {data.get('env')!r} 不是 prod；發佈用的資料必須來自 prod", file=sys.stderr)
     check_simplified(data)
+    item_name_map = item_names(data)
 
     quests = sorted(data["quests"], key=lambda q: q["questId"])
     ids = [q["questId"] for q in quests]
@@ -325,7 +350,7 @@ def prepare(data):
             # NOTICE 承諾記錄實際轉出的 Questie commit（Product V294 匯出 sourceVersions；舊匯出沒有就不寫）
             "questieCommit": (data.get("sourceVersions") or {}).get("questie")}
     meta = {k: v for k, v in meta.items() if v is not None}
-    return ids, records, entities, by_map, meta, descs, dungeons, by_dungeon
+    return ids, records, entities, by_map, meta, descs, dungeons, by_dungeon, item_name_map
 
 
 def _lua_meta(meta) -> str:
@@ -334,7 +359,7 @@ def _lua_meta(meta) -> str:
 
 def build_quests_lua(data):
     """回傳 (文字片段 list, 每段的資料字串位元組數 list)。"""
-    ids, records, entities, by_map, meta, descs, dungeons, by_dungeon = prepare(data)
+    ids, records, entities, by_map, meta, descs, dungeons, by_dungeon, item_name_map = prepare(data)
     head = ("-- 由 tools/build_data.py 產生，請勿手改。資料來源與授權見 NOTICE。\n"
             "-- 打包格式（說明見 tools/build_data.py 開頭）：程式不直接讀 QMG_Data，一律走 Data.lua 的 ns.Data。\n"
             "-- 欄位 nil = 未知，空表 = 已知為空。位置式欄位（解碼後）：\n"
@@ -349,7 +374,8 @@ def build_quests_lua(data):
               ("m", "ByMap", [(m, by_map[m]) for m in sorted(by_map)]),
               ("d", "描述", [(qid, descs[qid]) for qid in ids if qid in descs]),
               ("g", "副本", [(m, dungeons[m]) for m in sorted(dungeons)]),
-              ("x", "ByDungeon", [(m, by_dungeon[m]) for m in sorted(by_dungeon)]))
+              ("x", "ByDungeon", [(m, by_dungeon[m]) for m in sorted(by_dungeon)]),
+              ("i", "道具名稱", [(iid, item_name_map[iid]) for iid in sorted(item_name_map)]))
     for var, what, items in groups:
         ix, body = pack(items, what)
         parts.append(f"QMG_Data.{var} = {{\nix={lua_str(ix)},\ns={lua_str(body)}}}\n")

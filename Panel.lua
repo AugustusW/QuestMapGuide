@@ -8,7 +8,8 @@ ns.Panel = Panel
 
 local ZONE_MAP_TYPE = 3   -- Enum.UIMapType.Zone；遊戲內由 /qmg probe 記錄驗證
 local VISIBLE = 12        -- 列按鈕數量上限（載入時建立，之後只換文字）；實際顯示幾列看面板高度（visibleRows）
-local ROW_H = 36
+local rowH = 36        -- 列高：Font.rowH()（字級 scale 決定）；layoutRows 會更新
+local SEARCH_H = 20   -- 搜尋框基準高度（再乘字級 scale）
 local ROW_TOP = 168       -- 第一列距面板頂端
 local FOOTER_H = 12       -- 頁尾單行高度（SetWordWrap(false)，不換行）
 local FOOTER_MARGIN = 10  -- 頁尾距面板底端
@@ -25,6 +26,16 @@ local capped = false  -- 搜尋結果被截在 SEARCH_CAP 筆
 local SEARCH_CAP = 200
 local index         -- 搜尋索引：第一次搜尋時建一次，整個 session 保留
 local indexBuilds = 0
+local rwCache = {}     -- questId → 獎勵名稱（小寫、\n 相接）；隨索引一起清
+-- 用戶端名稱（只給沒有內建名稱的獎勵 id）。每個 id 的狀態：
+--   沒問過 → 建索引時問一次（asked）→ 有名字就進 clientName，之後永不再問、失效也不丟
+--   沒名字 → 事件到貨（success~=false）標 pending，下次建獎勵欄時重問一次；重問回 nil 記一次 misses
+--   misses 達 MAX_MISSES → 放棄（整個 session 不再問、事件也不收）。每個 id 最多 1+3 次 GetItemInfo
+local clientName = {}  -- id → 用戶端名稱（原字串）
+local asked = {}       -- id → 建索引時已問過第一次
+local pending = {}     -- id → 事件說到貨了，下次建獎勵欄時重問一次
+local misses = {}      -- id → 事件觸發的重問回 nil 的次數
+local MAX_MISSES = 3
 local zoom = false  -- 目前不是區域地圖（只顯示放大提示）
 local curMap        -- 最近一次 Refresh 的地圖
 local stale = false -- 面板隱藏時狀態變了，顯示時要補畫
@@ -33,6 +44,7 @@ local offset = 0     -- 捲動位移（列數）
 local buttons = {}
 local msgText, footer, countText
 local tabButtons, checkButtons, searchBox, searchHint = {}, {}, nil, nil
+local searchFont   -- 搜尋框建立時樣板給的 {path, size, flags}（Font.applyTo 的還原值）
 local TABS = { "open", "log", "done", "all" }
 local TAB_KEY = { open = "tabOpen", log = "tabLog", done = "tabDone", all = "tabAll" }
 local CHECKS = { "exclClass", "exclProf", "exclFaction", "showDone", "showLow", "showHoliday" }
@@ -187,7 +199,7 @@ end
 local function visibleRows()
   local h = Panel.frame and Panel.frame.GetHeight and Panel.frame:GetHeight()
   if type(h) ~= "number" or h <= 0 then h = DEFAULT_H end
-  local n = math.floor((h - ROW_TOP - FOOTER_MARGIN - FOOTER_H - FOOTER_GAP) / ROW_H)
+  local n = math.floor((h - ROW_TOP - FOOTER_MARGIN - FOOTER_H - FOOTER_GAP) / rowH)
   return math.max(1, math.min(VISIBLE, n))
 end
 Panel.VisibleRows = visibleRows
@@ -199,6 +211,7 @@ local function setHover(b, on)
   if show then b.hl:Show(); b.bar:Show() else b.hl:Hide(); b.bar:Hide() end
 end
 
+local layoutRows
 local function render()
   if not Panel.frame then return end
   local hereName = ns.Data.mapName(curMap)   -- 清單第二行座標的地圖名（這張地圖）
@@ -254,6 +267,67 @@ local function render()
   updateChrome()
 end
 
+-- 依目前字級排列清單列與搜尋框（建立時一次；scale 實際變動時再來一次）
+function layoutRows()
+  rowH = ns.Font.rowH()
+  local _, scale = ns.Font.get()
+  for i, b in ipairs(buttons) do
+    b:SetHeight(rowH)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", Panel.frame, "TOPLEFT", 12, -ROW_TOP - (i - 1) * rowH)
+    b.bar:SetSize(3, rowH)
+    b.sub:ClearAllPoints()
+    b.sub:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -math.floor(16 * rowH / 36 + 0.5))
+  end
+  if searchBox then searchBox:SetHeight(math.floor(SEARCH_H * scale + 0.5)) end
+end
+
+-- 用戶端的物品名稱：pcall 包住，只收非保密的字串；不呼叫 RequestLoad。
+-- 只對沒有內建名稱的物品問（Classic 對沒快取的 id 呼叫 GetItemInfo 會暗中向伺服器要資料）
+local function clientItemName(id)
+  local info = C_Item and C_Item.GetItemInfo
+  if type(info) ~= "function" then return nil end
+  local ok, a = pcall(info, id)
+  if not ok then return nil end
+  if type(a) == "table" then a = a.itemName or a.name end
+  if type(a) ~= "string" or a == "" or ns.Core.secret(a) then return nil end
+  return a
+end
+
+-- 沒有內建名稱的 id 才走這裡：已知名稱直接用；第一次或事件標過 pending 才真的問
+local function lookupClient(id)
+  local nm = clientName[id]
+  if nm then return nm end
+  local requery = pending[id]
+  if asked[id] and not requery then return nil end
+  asked[id] = true; pending[id] = nil
+  nm = clientItemName(id)
+  if nm then clientName[id] = nm
+  elseif requery then misses[id] = (misses[id] or 0) + 1 end
+  return nm
+end
+
+-- 任務所有獎勵（固定＋選擇）的名稱：有內建繁中名就用它，沒有才問用戶端，小寫、以 \n 相接；沒有就是空字串。快取到 InvalidateIndex。
+function Panel.rewardText(questId, q)
+  local hit = rwCache[questId]
+  if hit ~= nil then return hit end
+  q = q or ns.Data.quest(questId)
+  local parts, seen = {}, {}
+  for _, r in ipairs(q and type(q.ri) == "table" and q.ri or {}) do
+    local id = type(r) == "table" and r[1] or nil
+    if type(id) == "number" then
+      local nm = ns.Data.itemName(id) or lookupClient(id)
+      if nm then
+        nm = nm:lower()
+        if not seen[nm] then seen[nm] = true; parts[#parts + 1] = nm end
+      end
+    end
+  end
+  local text = table.concat(parts, "\n")
+  rwCache[questId] = text
+  return text
+end
+
 local function matches(e)
   if search == "" then return true end
   local n = e.n
@@ -263,6 +337,7 @@ local function matches(e)
     if nm and nm:lower():find(search, 1, true) then return true end
     if en and en:lower():find(search, 1, true) then return true end
   end
+  if e.questId and Panel.rewardText(e.questId):find(search, 1, true) then return true end
   return false
 end
 
@@ -276,7 +351,7 @@ local function inTab(e, tab)
   return e.status == tab
 end
 
--- 搜尋索引：每筆任務一組小寫的 中文名／英文名／起點 NPC 名稱（平行陣列），建的時候每筆只解碼一次。
+-- 搜尋索引：每筆任務一組小寫的 中文名／英文名／起點 NPC 名稱（平行陣列），建的時候名稱欄之外每筆只解碼一次（獎勵欄另外建，見 rewardColumn）。
 local function searchIndex()
   if index then return index end
   indexBuilds = indexBuilds + 1
@@ -304,9 +379,18 @@ local function searchIndex()
   index = ix
   return ix
 end
+-- 獎勵名稱欄（ix.rw）：第一次搜尋時才建，之後跟著索引；只丟這一欄時下次搜尋再建。
+-- Data.quest 沒有快取也沒有只取 ri 的路徑，所以每次建這一欄會再解碼一遍任務（每次重建一輪，可接受）
+local function rewardColumn(ix)
+  if ix.rw then return ix.rw end
+  local rw = {}
+  for i, id in ipairs(ix.ids) do rw[i] = Panel.rewardText(id) end
+  ix.rw = rw
+  return rw
+end
 function Panel.IndexBuilds() return indexBuilds end
 -- 學到新名稱後呼叫：下次搜尋重建索引
-function Panel.InvalidateIndex() index = nil; Filter.ResetSteps() end
+function Panel.InvalidateIndex() index = nil; rwCache = {}; Filter.ResetSteps() end
 
 -- 空狀態文字：依分頁
 local function emptyMessage(tab)
@@ -328,8 +412,9 @@ local function searchAll(tab)
     if inTab(e, tab) and matches(e) then cands[#cands + 1] = { questId = e.questId, lv = e.lv, name = e.name, entry = e } end
   end
   local ix = searchIndex()
+  local rw = rewardColumn(ix)
   for i, id in ipairs(ix.ids) do
-    if not onMap[id] and (ix.zh[i]:find(search, 1, true) or ix.en[i]:find(search, 1, true) or ix.st[i]:find(search, 1, true)) then
+    if not onMap[id] and (ix.zh[i]:find(search, 1, true) or ix.en[i]:find(search, 1, true) or ix.st[i]:find(search, 1, true) or rw[i]:find(search, 1, true)) then
       cands[#cands + 1] = { questId = id, lv = ix.lv[i], name = ix.nm[i] }
     end
   end
@@ -373,6 +458,28 @@ local function applyView(keepOffset)
   if #rows == 0 then message = emptyMessage(tab) end
   render()
 end
+
+-- 只丟獎勵名稱（不動 zh/en/st 索引，也不 ResetSteps）；clientName 不動，已知名稱不會重問
+local function invalidateRewards()
+  rwCache = {}
+  if index then index.rw = nil end
+end
+-- 事件只收：success~=false、問過、還沒名字、沒放棄、還沒 pending 的 id。
+-- 收下就標 pending 並排一個 0.3 秒合併計時器；pending 只在重問後清掉，所以每個 id 最多排 MAX_MISSES 次
+local rewardDirty = false
+ns.Core.on("GET_ITEM_INFO_RECEIVED", function(itemId, success)
+  if success == false or not asked[itemId] or clientName[itemId] or pending[itemId] then return end
+  if (misses[itemId] or 0) >= MAX_MISSES then return end
+  pending[itemId] = true
+  if rewardDirty then return end
+  rewardDirty = true
+  local function run()
+    rewardDirty = false
+    invalidateRewards()
+    if search ~= "" and not zoom then applyView(true) end   -- 保留捲動位置
+  end
+  if not ns.Core.after(0.3, run) then run() end
+end)
 
 function Panel.Tab()
   local t = Filter.get("tab")
@@ -554,9 +661,9 @@ function Panel.ShowMenu(keep)
     if not b then
       b = CreateFrame("Button", nil, menuFrame)
       b:SetSize(WIDTH - 40, MENU_ROW)
-      b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      b.text = ns.Font.fontString(b, "NormalSmall")
       b.text:SetJustifyH("LEFT")
-      b.lv = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+      b.lv = ns.Font.fontString(b, "DisableSmall")
       b.lv:SetPoint("RIGHT", b, "RIGHT", -6, 0)
       b.check = b:CreateTexture(nil, "OVERLAY")
       b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
@@ -615,7 +722,7 @@ local function build()
   -- 羊皮紙背景（與明細同一組材質與底色）
   Panel.underlay, Panel.parchment = Theme.paint(f)
 
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  local title = ns.Font.fontString(f, "NormalLarge")
   title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
   title:SetText(ns.L("panelTitle"))
   title:SetTextColor(Theme.HEAD[1], Theme.HEAD[2], Theme.HEAD[3])
@@ -626,7 +733,7 @@ local function build()
   dungeonButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -10)
   dungeonButton.box = Theme.box(dungeonButton)
   Theme.boxColor(dungeonButton.box, Theme.TAB_OFF_BG, Theme.TAB_OFF_EDGE)
-  dungeonButton.label = dungeonButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  dungeonButton.label = ns.Font.fontString(dungeonButton, "NormalSmall")
   dungeonButton.label:SetPoint("CENTER", dungeonButton, "CENTER", -7, 0)
   dungeonButton.label:SetWidth(96)
   -- 下拉箭頭用材質：遊戲字型沒有 ▾ 字元（實機顯示成方框）
@@ -639,7 +746,7 @@ local function build()
   dungeonButton:SetScript("OnClick", function() Panel.ShowMenu() end)
   Panel.dungeonButton = dungeonButton   -- 測試用
 
-  countText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  countText = ns.Font.fontString(f, "Highlight")
   countText:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
   countText:SetJustifyH("LEFT")
   countText:SetTextColor(Theme.INK[1], Theme.INK[2], Theme.INK[3])
@@ -649,8 +756,14 @@ local function build()
   searchBox:SetSize(WIDTH - 36, 20)
   searchBox:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -48)
   searchBox:SetAutoFocus(false)
+  -- 搜尋框不走字型物件繼承（GetFontObject 回的是它自己的匿名字型物件，繼承回去會繞成迴圈讓遊戲崩潰）。
+  -- 記下樣板給的字型；預設設定完全不動它（同 0.4.2），換字型或字級時才直接 SetFont
+  local sp, ss, sf = searchBox:GetFont()
+  searchFont = { sp, ss, sf }
+  local face0, scale0 = ns.Font.get()
+  if not (face0 == "game" and scale0 == 1.0) then ns.Font.applyTo(searchBox, searchFont) end
   searchBox:SetMaxLetters(40)
-  searchHint = searchBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  searchHint = ns.Font.fontString(searchBox, "DisableSmall")
   searchHint:SetPoint("LEFT", searchBox, "LEFT", 2, 0)
   searchHint:SetText(ns.L("searchHint"))
   searchHint:SetTextColor(Theme.HINT[1], Theme.HINT[2], Theme.HINT[3])
@@ -672,7 +785,7 @@ local function build()
     c:SetSize(CHECK, CHECK)
     local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
     c:SetPoint("TOPLEFT", f, "TOPLEFT", CHECK_X + col * colW, -72 - row * 22)
-    local lbl = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local lbl = ns.Font.fontString(c, "NormalSmall")
     lbl:SetPoint("LEFT", c, "RIGHT", 0, 1)
     lbl:SetWidth(colW - CHECK - 4)
     lbl:SetWordWrap(false)
@@ -694,7 +807,7 @@ local function build()
     tb:SetSize(tabW, 20)
     tb:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + (i - 1) * (tabW + TAB_GAP), -142)
     tb.box = Theme.box(tb)
-    tb.label = tb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    tb.label = ns.Font.fontString(tb, "NormalSmall")
     tb.label:SetPoint("CENTER", tb, "CENTER", 0, 0)
     tb.label:SetWidth(tabW - 6)    -- 文字（含數字）限制在分頁內，太長截斷（英文 "In log (123)"）
     tb.label:SetWordWrap(false)
@@ -715,7 +828,7 @@ local function build()
   bossArea:SetSize(WIDTH - 24, 88)
   bossArea:EnableMouseWheel(true)
   bossArea:SetScript("OnMouseWheel", function(_, delta) Panel.ScrollBosses(delta) end)
-  bossText = bossArea:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  bossText = ns.Font.fontString(bossArea, "NormalSmall")
   bossText:SetPoint("TOPLEFT", bossArea, "TOPLEFT", 0, 0)
   bossText:SetWidth(WIDTH - 24)
   bossText:SetJustifyH("LEFT")
@@ -732,7 +845,7 @@ local function build()
   Theme.boxColor(menuFrame.box, Theme.MENU_BG, Theme.TAB_OFF_EDGE)
   menuFrame:EnableMouseWheel(true)
   menuFrame:SetScript("OnMouseWheel", function(_, delta) Panel.ScrollMenu(delta) end)
-  menuFrame.more = menuFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  menuFrame.more = ns.Font.fontString(menuFrame, "DisableSmall")
   menuFrame.more:SetPoint("BOTTOMRIGHT", menuFrame, "BOTTOMRIGHT", -8, 5)
   menuFrame:Hide()
   Panel.menuFrame = menuFrame   -- 測試用
@@ -741,7 +854,7 @@ local function build()
     if pick ~= nil then pick = nil; stale = true end   -- 選擇不存檔：重開地圖回到目前地圖
   end)
 
-  msgText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  msgText = ns.Font.fontString(f, "Highlight")
   msgText:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -172)
   msgText:SetWidth(WIDTH - 24)
   msgText:SetJustifyH("LEFT")
@@ -749,9 +862,7 @@ local function build()
 
   for i = 1, VISIBLE do
     local b = CreateFrame("Button", nil, f)
-    b:SetHeight(ROW_H)
     b:SetWidth(WIDTH - 24)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -ROW_TOP - (i - 1) * ROW_H)
     -- 底部 1px 分隔線；懸停反白（整列）＋左緣 3px 色條，預設藏起來
     b.sep = b:CreateTexture(nil, "BORDER")
     b.sep:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
@@ -763,11 +874,10 @@ local function build()
     b.hl:Hide()
     b.bar = b:CreateTexture(nil, "BORDER")
     b.bar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-    b.bar:SetSize(3, ROW_H)
     b.bar:SetColorTexture(Theme.ROW_BAR[1], Theme.ROW_BAR[2], Theme.ROW_BAR[3], Theme.ROW_BAR[4])
     b.bar:Hide()
-    b.title = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.icon = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    b.title = ns.Font.fontString(b, "Normal")
+    b.icon = ns.Font.fontString(b, "NormalLarge")
     b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -2)
     b.icon:SetWidth(16)
     b.icon:SetJustifyH("CENTER")
@@ -786,8 +896,7 @@ local function build()
     b.title:SetWidth(WIDTH - 44)
     b.title:SetJustifyH("LEFT")
     b.title:SetWordWrap(false)   -- 單行：超出寬度截斷，全文看 tooltip
-    b.sub = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    b.sub:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -16)
+    b.sub = ns.Font.fontString(b, "DisableSmall")
     b.sub:SetWidth(WIDTH - 44)
     b.sub:SetJustifyH("LEFT")
     b.sub:SetTextColor(Theme.MUTED[1], Theme.MUTED[2], Theme.MUTED[3])
@@ -812,12 +921,17 @@ local function build()
     buttons[i] = b
   end
 
+  -- 字型或字級變更：列高真的變了才重排列池（捲動位置在 render 夾範圍）；搜尋框高度跟著
+  ns.Font.onChange(function()
+    ns.Font.applyTo(searchBox, searchFont)
+    if ns.Font.rowH() ~= rowH then layoutRows(); render() end
+  end)
   f:SetScript("OnMouseWheel", function(_, delta)
     offset = offset - delta * 3
     render()
   end)
 
-  footer = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  footer = ns.Font.fontString(f, "DisableSmall")
   footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, FOOTER_MARGIN)
   footer:SetWidth(WIDTH - 24)
   footer:SetWordWrap(false)   -- 單行；過長就截斷，不往上長高壓到最後一列
@@ -827,6 +941,7 @@ local function build()
 
   f:SetScript("OnSizeChanged", function() render() end)   -- 面板高度改變：重算列數
   Panel.frame = f
+  layoutRows()
   Panel.footer = footer
 end
 
@@ -859,6 +974,7 @@ ns.Core.on("ADDON_LOADED", function(name)
   end
   -- 隱藏時錯過的狀態變化，顯示時補畫（HookScript 不蓋掉上面輪詢用的 OnShow）
   Panel.frame:HookScript("OnShow", function()
+    ns.Font.apply()   -- 其他插件載入後才換遊戲字型：開面板時跟上
     if stale and curMap then Panel.Refresh(curMap, true) end
   end)
   refreshNow()

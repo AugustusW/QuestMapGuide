@@ -36,10 +36,18 @@ Probe.APIS = {
   "GetQuestLogRewardInfo", "GetQuestLogSelection",
   -- 2026-11-28：任務 Shift 點擊貼聊天
   "GetQuestLink", "C_QuestLog.GetQuestLink", "ChatFrame_OpenChat", "ToggleWorldMap",   -- GetQuestLogSelection：永恆 1.60 沒有（2026-11-27 探測）
+  -- 2026-12-08：字型與設定頁（BigFontTuner 已在同客戶端實測；這裡讓本插件的探測存檔自己也有證據）
+  "CreateFont", "Settings.RegisterCanvasLayoutCategory", "Settings.RegisterAddOnCategory",
 }
 Probe.TEMPLATES = {
   "BasicFrameTemplateWithInset", "UIPanelButtonTemplate", "UICheckButtonTemplate", "UIPanelScrollFrameTemplate",
   "WowStyle1DropdownTemplate", "InputBoxTemplate",
+  "MinimalSliderWithSteppersTemplate", "OptionsSliderTemplate",   -- 設定頁滑桿（BFT：Slider 沒有 SetObeyStepDrag）
+}
+-- 樣板要用它的框架類型建：用 "Frame" 建滑桿／按鈕樣板，樣板 OnLoad 會呼叫 IsEnabled 等方法而報錯（永恆實機 2026-12-08）
+Probe.TEMPLATE_TYPE = {
+  UIPanelButtonTemplate = "Button", UICheckButtonTemplate = "CheckButton", UIPanelScrollFrameTemplate = "ScrollFrame",
+  WowStyle1DropdownTemplate = "DropdownButton", InputBoxTemplate = "EditBox", OptionsSliderTemplate = "Slider",
 }
 Probe.WIDGETS = { "Frame", "Button", "EditBox", "ScrollFrame", "CheckButton" }
 
@@ -74,7 +82,13 @@ function Probe.manifest()
     m.methods[kind] = list
   end
   for _, t in ipairs(Probe.TEMPLATES) do
-    m.templates[t] = (pcall(CreateFrame, "Frame", nil, nil, t)) and true or false
+    local ok, f = pcall(CreateFrame, Probe.TEMPLATE_TYPE[t] or "Frame", nil, nil, t)
+    if ok and f then   -- 沒有父框架的新框架預設顯示；EditBox 預設會搶鍵盤焦點（聊天框會打不了字）
+      if f.SetAutoFocus then pcall(f.SetAutoFocus, f, false) end
+      if f.ClearFocus then pcall(f.ClearFocus, f) end
+      if f.Hide then pcall(f.Hide, f) end
+    end
+    m.templates[t] = ok and true or false
   end
   for _, name in ipairs(Probe.APIS) do
     local ok, v = pcall(resolve, name)
@@ -270,6 +284,28 @@ function Probe.logRewards()
   return out
 end
 
+-- 遊戲內建字型物件的 GetFont（路徑、大小、旗標）：決定「字型」設定的預設值與回退。
+-- 每個各包 pcall；物件不存在或沒有 GetFont 記 "none"，呼叫出錯記 { err = 訊息 }
+Probe.FONT_OBJECTS = { "GameFontNormal", "GameFontNormalSmall", "GameFontNormalLarge", "GameFontHighlight",
+  "GameFontDisableSmall" }
+function Probe.fonts()
+  local out = {}
+  for _, name in ipairs(Probe.FONT_OBJECTS) do
+    local obj = _G[name]
+    if type(obj) ~= "table" or type(obj.GetFont) ~= "function" then
+      out[name] = "none"
+    else
+      local ok, path, size, flags = pcall(obj.GetFont, obj)
+      if ok then
+        out[name] = { path = path, size = size, flags = flags }
+      else
+        out[name] = { err = type(path) == "string" and path:sub(1, 120) or "error" }
+      end
+    end
+  end
+  return out
+end
+
 ns.Core.slash.probe = function()
   local db = ns.Core.db()
   db.manifest = Probe.manifest()
@@ -287,6 +323,7 @@ ns.Core.slash.probe = function()
   db.probe.moneyStringType = Probe.moneyStringType()
   db.probe.rewardXPType = Probe.rewardXPType()
   db.probe.logRewards = Probe.logRewards()
+  db.probe.fonts = Probe.fonts()
   print("|cffc9a24a" .. ns.L("panelTitle") .. "|r " ..
     string.format(ns.L("probeDone"), db.probe.build, tostring(id), tostring(mapType)))
 end

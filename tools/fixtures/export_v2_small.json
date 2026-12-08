@@ -1,5 +1,5 @@
 {
- "schemaVersion": 5,
+ "schemaVersion": 6,
  "sourceVersion": "fixture-1",
  "officialExportDate": "2026-11-01",
  "wagoBuild": "1.15.0.99999",
@@ -346,6 +346,20 @@
      "sortOrder": 1
     }
    ]
+  }
+ ],
+ "items": [
+  {
+   "id": 6975,
+   "names": {
+    "zh_TW": "旋風之斧"
+   }
+  },
+  {
+   "id": 12345,
+   "names": {
+    "zh_TW": "測試之劍"
+   }
   }
  ]
 }
