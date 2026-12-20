@@ -25,8 +25,8 @@ end
 -- 開發中要暫時驗 dev 資料，必須明確設環境變數 QMG_REALDATA_ALLOW_DEV=1（tools/check.sh 不會設）；
 -- 沒設時 env 不是 prod 就整支測試失敗
 local EXPECT = {
-  -- 2026-12-08 schema 6 匯出（prod 匯出＋V319 規則的道具名稱）；重新匯出後有意更新
-  prod = { schema = 6, quests = 6853, holiday = 157, circus = 70, f834 = "H" },
+  -- 2026-12-20 schema 6 prod 匯出（0.5.1）；重新匯出後有意更新
+  prod = { schema = 6, quests = 6858, holiday = 157, circus = 70, f834 = "H" },
 }
 if os.getenv("QMG_REALDATA_ALLOW_DEV") == "1" then
   EXPECT.dev = { schema = 6, quests = 6655, holiday = 156, circus = 69, f834 = false }
@@ -44,8 +44,8 @@ for _, locale in ipairs({ "zhTW", "enUS" }) do
   H.eq(#D.questIds(), QMG_Meta.quests, locale .. " Meta.quests 與實際任務數一致")
   H.eq(#D.entityKeys(), QMG_Meta.entities, locale .. " Meta.entities 與實際數一致")
   H.eq(QMG_Meta.quests, X.quests, locale .. " 任務數（綁該次匯出）")
-  -- V298 副本：52 個副本；1014 除掉阿魯高 在影牙城堡
-  H.eq(#D.dungeons(), 52, locale .. " 副本數")
+  -- V298 副本：55 個（0.5.1 新增海加爾山之巔、地深獸穴、阿克蒙德殞落之地）；1014 除掉阿魯高 在影牙城堡
+  H.eq(#D.dungeons(), 55, locale .. " 副本數")
   H.eq(D.dungeon(33).n, "影牙城堡", locale .. " 副本 33 名稱")
   -- 0.4.2 陣營修正（AgentSpace 種族推導陣營）：官方沒標陣營的單陣營任務要有 f，「排除另一陣營」才擋得到
   H.eq(D.quest(7).f, "A", locale .. " 任務 7 聯盟（由種族推導）")

@@ -2,6 +2,20 @@
 
 每個版本一段，標題是 `## <版本>`；段內小標用 `###`。從 0.3.0 起英文在上、中文在下，中間用 `---` 分隔。發版時 GitHub Release 與 CurseForge 的更新說明取自對應的段落。
 
+## 0.5.1
+
+- Quest data refresh (2026-12-20). Added 5 quests, including the level 60 quests "You're Hired!" and "Special Deliveries" for both factions, and updated 316 others: minimum levels for 195 quests, quest levels, start and turn-in NPCs, prerequisites and mutually exclusive quests.
+- 53 more quests have a known quest giver (6,064 → 6,117).
+- Dungeon guide: added 3 entries found in the current game client (Hyjal Summit 海加爾山之巔, 地深獸穴 and 阿克蒙德殞落之地), 55 in total.
+- Added Traditional Chinese names for 83 NPCs, recorded in game.
+
+---
+
+- 任務資料更新（2026-12-20）。新增 5 個任務，包含聯盟與部落的 60 級任務「你被雇用了！」「特別快遞」；另外更新 316 個任務：補上 195 個任務的最低等級，並修正任務等級、起點與交付 NPC、前後置與互斥關係
+- 查得到接取點的任務多了 53 個（6,064 → 6,117）
+- 副本指南：新增目前遊戲客戶端資料裡的 3 個副本（海加爾山之巔、地深獸穴、阿克蒙德殞落之地），共 55 個
+- 補上 83 個 NPC 的繁體中文名稱（遊戲內紀錄）
+
 ## 0.5.0
 
 ### Font settings

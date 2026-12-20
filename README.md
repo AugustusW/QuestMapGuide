@@ -36,7 +36,7 @@ If this addon helps you, a star on the repo helps other players find it. 覺得�
 - 在遊戲的任務日誌點任務：面板切到那個任務，開啟明細並標出起點（任務不在資料裡就不動作；地圖沒開時，打開地圖再切換）。
 - 學習繁中 NPC 名稱（只在 zhTW 客戶端，見下方「隱私」）。
 - 遊戲紀錄：接任務與交任務時記下起點與交任務 NPC、位置、獎勵與後續任務，用來補內建資料缺的欄位（明細標「（遊戲紀錄）」，內建有的值不覆蓋）；內建沒有的任務接過後也會列出（見下方「隱私」）。
-- 副本：面板右上角的「副本」選單可選 52 個地城與團隊副本，看首領與關聯任務；人在副本裡打開地圖會自動切到該副本的指南。任務明細有「副本」列，點了切到副本指南。
+- 副本：面板右上角的「副本」選單可選 55 個地城與團隊副本，看首領與關聯任務；人在副本裡打開地圖會自動切到該副本的指南。任務明細有「副本」列，點了切到副本指南。
 - Shift 點任務列或明細的任務名稱，貼進聊天：日誌裡的任務貼成任務連結，其他任務貼純文字「[任務名稱]」（伺服器會把日誌外任務的連結轉成純文字）。
 - 小地圖插件選單點「任務地圖指南」可開關世界地圖。
 - 字型設定：「選項 → 插件」或 `/qmg config`，可選跟隨遊戲（預設）或遊戲內建的中文字型（楷體、黑體、黑體粗、bLEI00D、AR 楷體），字級 80% 到 130%，存在帳號裡；「恢復預設」改回預設。
@@ -55,7 +55,7 @@ If this addon helps you, a star on the repo helps other players find it. 覺得�
 - Clicking a quest in the game's quest log switches the panel to that quest, opening the detail and marking its start (quests not in the data are ignored; if the map is closed, the switch happens when it opens).
 - Learns Traditional Chinese NPC names (zhTW clients only; see Privacy below).
 - In-game records: when you accept or turn in a quest, the start and turn-in NPC, your position, the rewards and follow-up quests are recorded and used to fill fields missing from the bundled data (labelled "(recorded in game)" in the detail; bundled values are never overwritten). Quests not in the bundled data are listed once you have accepted them (see Privacy below).
-- Dungeons: the "Dungeon" menu at the top right of the panel lists 52 dungeons and raids with their bosses and linked quests; inside a dungeon the panel switches to that dungeon's guide when you open the map. The quest detail has a "Dungeon" line that opens the guide.
+- Dungeons: the "Dungeon" menu at the top right of the panel lists 55 dungeons and raids with their bosses and linked quests; inside a dungeon the panel switches to that dungeon's guide when you open the map. The quest detail has a "Dungeon" line that opens the guide.
 - Shift-click a quest row or the quest title in the detail to paste it into chat: quests in your log become a quest link, others plain text "[quest name]" (the server turns links to quests outside your log into plain text).
 - Clicking QuestMapGuide in the minimap add-on menu opens and closes the world map.
 - Font settings: Options → AddOns, or `/qmg config`. Follow the game font (default) or pick one of the client's built-in Chinese fonts (Kai, Hei, Hei bold, bLEI00D, AR Kai), with text size from 80% to 130%, saved per account; "Reset" restores the defaults.
@@ -96,13 +96,13 @@ The `/qmg probe` result, the learned NPC names and the in-game records are writt
 
 | 欄位 Field | 值 Value |
 |---|---|
-| sourceVersion | 04bc47631b680b99cdfeee88488dafb5e871c207 |
-| questieCommit | 925c72f35b4fed553621fd4b5d039c18fff1508f |
-| officialExportDate | 2026-12-04T11:54:29.014152+00:00 |
-| wagoBuild | 1.60.1.71139 |
-| exportedAt | 2026-12-04T11:54:30.392585+00:00 |
-| quests | 6853 |
-| entities | 2756 |
+| sourceVersion | 9f8848e66d1abe778e21a3d2c190156613cdf63b |
+| questieCommit | 05524aea41ad5189ea65738efa94297ecd2dbf87 |
+| officialExportDate | 2026-12-20T02:39:31.220581+00:00 |
+| wagoBuild | 1.60.1.71542 |
+| exportedAt | 2026-12-20T02:39:32.418187+00:00 |
+| quests | 6858 |
+| entities | 2779 |
 
 以上取自 `Data/Forever/Quests.lua` 的 `QMG_Meta`。資料來源與授權聲明見 NOTICE。
 Values come from `QMG_Meta` in `Data/Forever/Quests.lua`. Data sources and licence notes are in NOTICE.
