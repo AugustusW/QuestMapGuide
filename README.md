@@ -3,8 +3,8 @@
 World of Warcraft 永恆用的任務地圖插件：世界地圖旁的面板，列出地圖上的任務與起點。
 A quest map companion for WoW Classic-era "Forever" clients: a panel beside the world map that lists the quests on the current map and their starting points.
 
-開發中（0.2.0）。資料為離線資料，實際以遊戲為準。授權 GPL v3，見 LICENSE 與 NOTICE。
-Work in progress (0.2.0). The data is offline; the game is always the final authority. Licensed GPL v3, see LICENSE and NOTICE.
+持續更新中，各版本內容見 [CHANGELOG](CHANGELOG.md)。資料為離線資料，實際以遊戲為準。授權 GPL v3，見 LICENSE 與 NOTICE。
+Actively updated; see the [CHANGELOG](CHANGELOG.md) for each version. The data is offline; the game is always the final authority. Licensed GPL v3, see LICENSE and NOTICE.
 
 - Download: [CurseForge](https://www.curseforge.com/wow/addons/questmapguide). Support: support@augustusw.com · [Buy me a coffee / 請我喝杯咖啡](https://link.augustusw.com/coffee).
 
